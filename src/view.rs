@@ -27,6 +27,15 @@ pub struct TerminalView<'a> {
     term: &'a Terminal,
 }
 
+fn selection_background(default_bg: Color) -> Color {
+    Color {
+        r: default_bg.r + ((1.0 - default_bg.r) * 0.18),
+        g: default_bg.g + ((1.0 - default_bg.g) * 0.18),
+        b: default_bg.b + ((1.0 - default_bg.b) * 0.18),
+        a: 1.0,
+    }
+}
+
 impl<'a> TerminalView<'a> {
     pub fn show(term: &'a Terminal) -> Element<'a, Event> {
         container(Self { term })
@@ -411,6 +420,10 @@ impl Widget<Event, Theme, iced::Renderer> for TerminalView<'_> {
                 .term
                 .theme
                 .get_color(ansi::Color::Named(NamedColor::Background));
+            let default_fg = self
+                .term
+                .theme
+                .get_color(ansi::Color::Named(NamedColor::Foreground));
 
             let mut last_line: Option<i32> = None;
             let mut bg_batch_rect = BackgroundRect::default();
@@ -457,12 +470,15 @@ impl Widget<Event, Theme, iced::Renderer> for TerminalView<'_> {
                 {
                     fg.a *= 0.7;
                 }
-                if indexed.cell.flags.contains(cell::Flags::INVERSE)
-                    || content
-                        .selectable_range
-                        .is_some_and(|r| r.contains(indexed.point))
-                {
+                if indexed.cell.flags.contains(cell::Flags::INVERSE) {
                     std::mem::swap(&mut fg, &mut bg);
+                }
+                if content
+                    .selectable_range
+                    .is_some_and(|r| r.contains(indexed.point))
+                {
+                    fg = default_fg;
+                    bg = selection_background(default_bg);
                 }
 
                 // Batch draw backgrounds: skip default background (container already paints it)
